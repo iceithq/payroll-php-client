@@ -16,6 +16,8 @@ class Client
     var $base_url;
     var $token;
     var $app_debug;
+    // HTTP status of the last get()/post_json() call; 0 when the API could not be reached.
+    var $last_status = 0;
 
     function __construct($base_url = null, $app_debug = false)
     {
@@ -60,6 +62,11 @@ class Client
         return $this->get('/leave_types');
     }
 
+    function login($username, $password)
+    {
+        return $this->post_json('/auth/login', ['username' => $username, 'password' => $password]);
+    }
+
     // Private functions
     function get($url, $data = [], $headers = [])
     {
@@ -88,7 +95,6 @@ class Client
 
         // Debug URL
         if ($this->app_debug) {
-
             echo 'curl -X GET "' . $params . '" ';
             foreach ($final_headers as $h) {
                 echo '  -H "' . $h . '" ';
@@ -103,13 +109,14 @@ class Client
         curl_setopt($curl, CURLOPT_HTTPHEADER, $final_headers);
 
         $output = curl_exec($curl);
+        $this->last_status = curl_errno($curl) ? 0 : curl_getinfo($curl, CURLINFO_HTTP_CODE);
         if (curl_errno($curl)) {
             $error_msg = curl_error($curl);
             // log_message('error', 'cURL Error: ' . $error_msg);
         }
 
         curl_close($curl);
-        return json_decode($output);
+        return $output ? json_decode($output) : null;
     }
 
     function get_binary($url, $data = [], $headers = [])
@@ -226,7 +233,7 @@ class Client
                 echo '  -H "' . $h . '" ';
             }
             echo " -d '" . $json_data . "'";
-            echo "\n";
+            echo endl();
         }
 
         $output = curl_exec($ch);
@@ -236,10 +243,12 @@ class Client
             $error_msg = curl_error($ch);
             // log_message('error', 'cURL JSON Error: ' . $error_msg);
             curl_close($ch);
+            $this->last_status = 0;
             return null;
         }
 
         $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $this->last_status = $http_code;
         curl_close($ch);
 
         // Return decoded object or null if response is empty

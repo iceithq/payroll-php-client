@@ -49,14 +49,22 @@ class EmployeeResource
         return $this->client->get('/me/payslips');
     }
 
+    // 201: {message, timesheet, today}; 409: {error, today} (already in / not yet in).
+    // The server decides the time and the employee from the token.
     function time_in()
     {
-        return $this->client->post_json('/dtr/time_in', ['work_code' => 1]);
+        return $this->client->post_json('/dtr/time_in', []);
     }
 
     function time_out()
     {
-        return $this->client->post_json('/dtr/time_out', ['work_code' => 0]);
+        return $this->client->post_json('/dtr/time_out', []);
+    }
+
+    // {date, status: in|out, open_since, sessions: [{in, out, hours, hours_so_far?, open}], total_hours, server_time}
+    function get_today()
+    {
+        return $this->client->get('/me/today');
     }
 
     function get_leave_credits()
